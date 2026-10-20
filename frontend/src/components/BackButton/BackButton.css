@@ -1,0 +1,20 @@
+.BackButton{
+    position: absolute;
+    top: -15px;
+    left: 10px;
+    background-color: black;
+    outline: none;
+    border: none;
+    box-sizing: border-box;
+    padding: 2px 5px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.BackIcon{
+    width: 20px;
+    height: 20px;
+}

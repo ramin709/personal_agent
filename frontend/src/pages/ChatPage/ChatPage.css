@@ -1,0 +1,11 @@
+.ChatPageContainer{
+    width: 70%;
+    height: 100%;
+    /* border: 1px solid red; */
+    display: flex;
+}
+
+.ChatPageAgentContainer{
+    width: 30%;
+    height: 100%;
+}

@@ -1,0 +1,70 @@
+.ChatInputContainer{
+    height: 50px;
+    width: 100%;
+    position: sticky;
+    bottom: 15px;
+    left: 0;
+    background-color: #242425;
+    border-radius: 50px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+}
+
+.InputContainer{
+    width: 90%;
+    height: 100%;
+    /* border: 1px solid red; */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 5px;
+}
+
+.ButtonContainer{
+    width: 10%;
+    height: 100%;
+    /* border: 1px solid red; */
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    margin: 0px 10px;
+}
+
+.ChatInput{
+    width: 100%;
+    border: none;
+    outline: none;
+    height: 100%;
+    margin-right: 5px;
+    background-color: inherit;
+    color: white;
+    font-size: 1.1rem;
+    box-sizing: border-box;
+    /* border: 1px solid red; */
+    padding: 10px 10px; 
+}
+
+.ChatButton{
+    width: 35px;
+    height: 35px;
+    padding: 10px;
+    border-radius: 50px;
+    border: none;
+    background-color: #7A306C;
+    color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    box-sizing: border-box;
+    margin: 10px 0px;
+}
+
+.EnterIcon{
+    height: 20px;
+    width: 20px;
+}

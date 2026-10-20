@@ -1,0 +1,27 @@
+.ItemContainer{
+    width: 100%;
+    height: 5%;
+    /* border: 1px solid red; */
+    box-sizing: border-box;
+    padding: 5px 10px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+}
+
+.ItemContainer:hover{
+    cursor: pointer;
+    background-color: #242425;
+    border-radius: 5px;
+}
+
+.active{
+    background-color: #242425;
+    border-radius: 5px;
+}
+
+.ItemContent{
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

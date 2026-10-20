@@ -1,0 +1,35 @@
+.UserMessageContainer {
+    display: flex;
+    width: 100%;
+    flex-direction: row-reverse;
+}
+
+.AgentMessageContainer {
+    display: flex;
+    width: 100%;
+}
+
+.UserMessageContent {
+    width: fit-content;
+    max-width: 70%;
+    height: fit-content;
+    border-radius: 30px;
+    background-color: #7A306C;
+    box-sizing: border-box;
+    padding: 15px;
+    margin-bottom: 5px;
+}
+
+.AgentMessageContent {
+    width: 100%;
+    height: fit-content;
+    border-radius: 10px;
+    box-sizing: border-box;
+    padding: 15px;
+    margin-bottom: 5px;
+}
+
+.MessageContainer{
+    font-size: 1.1rem;
+    color: white;
+}
