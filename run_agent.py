@@ -1,4 +1,6 @@
 from AgentApp.graph.agent_graph import build_graph
+from backend.app.models.execution import ExecutionStatus
+from backend.app.services.event_manager import EventManager
 
 def main():
     agent = build_graph()
@@ -7,8 +9,7 @@ def main():
         "Examine my NLP ReceipeQA project on my github account and explain its architecture to me"
     )
 
-
-    result = agent.invoke({
+    initial_state = {
 
         "messages": [
             (
@@ -42,11 +43,31 @@ def main():
         "planning_history": [],
         "replanning_history": []
 
-    })
+    }
+
+    manager = EventManager()
 
 
-    print("\n=== FINAL ANSWER ===")
-    print(result["variables"]["final_outcome"])
+    exec = manager.create_execution("conversation-1", "message-1")
+    
+    def event_sink(event_type, data):
+        manager.publish(exec.execution_id, event_type, data)
+
+    manager.set_status(exec.execution_id, ExecutionStatus.RUNNING)
+
+    try:
+        for state in agent.stream(initial_state, config = {"configurable": {"event_sink": event_sink}} ,stream_mode="values"):            
+            manager.update_snapshot(exec.execution_id, state)
+            last_state = state
+            print("Next step")
+        
+        manager.set_status(exec.execution_id, ExecutionStatus.COMPLETED)
+        print(last_state["variables"]["final_outcome"])
+
+    except Exception as e:
+        manager.set_status(exec.execution_id, ExecutionStatus.FAILED)
+        raise e
+
 
 if __name__ == "__main__":
     main()

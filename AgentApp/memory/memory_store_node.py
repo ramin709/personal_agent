@@ -2,8 +2,14 @@ from AgentApp.graph.state import AgentState
 from AgentApp.utils.json_parsing import safe_json_load
 from memory.LongTerm import LongTermMemory
 from AgentApp.initialize_llm import get_llm
+from backend.app.models.execution import ExecutionEventType
 
-def memory_store_node(state:AgentState):
+def memory_store_node(state:AgentState, config):
+
+    if config:
+        event_sink = config["configurable"].get("event_sink")
+        event_sink(ExecutionEventType.MEMORY_STORAGE_STARTED, {})
+        print("Memory storage started")
 
     llm = get_llm()
     prompt = f"""
@@ -57,9 +63,6 @@ def memory_store_node(state:AgentState):
         Replanning history (if occurred):
         {state["replanning_history"]}
 
-        Conversation:
-        {state["messages"]}
-
         Final result:
         {state['variables']['final_outcome']}
 
@@ -97,6 +100,8 @@ def memory_store_node(state:AgentState):
 
     memory_engine = LongTermMemory()
 
+    memory_buffer = []
+
     for memory in memories:
         memory_item = {
             "content": memory["content"],
@@ -108,6 +113,10 @@ def memory_store_node(state:AgentState):
             }
         }
 
+        memory_buffer.append(memory_item)
+
         memory_engine.store(memory_item)
 
-    print("Successfully stored")
+    if event_sink:
+        event_sink(ExecutionEventType.MEMORY_RETRIEVAL_COMPLETED, {"memories": memory_buffer})
+        print("Memory storage completed")

@@ -1,5 +1,5 @@
 from pathlib import Path
-from langchain_openai import ChatOpenAI
+from langchain_ollama import ChatOllama
 import os
 from functools import lru_cache
 from dotenv import load_dotenv
@@ -9,11 +9,16 @@ def get_llm():
     env_path = Path(__file__).resolve().parent.parent / ".env"
     load_dotenv(env_path)
 
-    llm = ChatOpenAI(
-        model="inclusionai/ling-3.0-flash-sante:free",
-        temperature=0,
-        base_url="https://openrouter.ai/api/v1",
-        api_key=os.getenv("OPENROUTER_KEY")
+    llm = ChatOllama(
+        model="qwen-agent",
+        base_url="http://127.0.0.1:11434",
+        temperature=0.1,
+        num_ctx=8192,
+        num_predict=2048,
+        reasoning=False,
+        client_kwargs={
+            "trust_env": False
+        }
     )
 
     return llm

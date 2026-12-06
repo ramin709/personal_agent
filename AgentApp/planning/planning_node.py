@@ -1,12 +1,19 @@
 from AgentApp.graph.state import AgentState
 from AgentApp.utils.json_parsing import safe_json_load
 from AgentApp.initialize_llm import get_llm
+from backend.app.models.execution import ExecutionEventType
 
-def planning_node(state:AgentState):
+def planning_node(state:AgentState, config):
 
     llm = get_llm()
 
-    print(f"Found and inserted the following memories to the planner: {state['retrieved_memory']}")
+    event_sink = config["configurable"].get("event_sink")
+
+    if event_sink:
+        event_sink(ExecutionEventType.PLANNING_STARTED, {})
+        print("Planning Started")
+
+    """ print(f"Found and inserted the following memories to the planner: {state['retrieved_memory']}") """
 
     if not state["critic_comment"]:
         prompt = f"""
@@ -276,8 +283,8 @@ def planning_node(state:AgentState):
         
     result = llm.invoke(prompt)
 
-    print("\n=== Raw Planning ===")
-    print(result.content)
+    """ print("\n=== Raw Planning ===")
+    print(result) """
     try:
         plan_steps = safe_json_load(result.content)
     except Exception as e:
@@ -299,6 +306,10 @@ def planning_node(state:AgentState):
                 "depends_on": list(plan.get("depends_on", [])),
                 "output": list(plan.get("output", []))
             })
+
+    if event_sink:
+        event_sink(ExecutionEventType.PLANNING_COMPLETED, {"plan": normalized, "plan_origin": "planner"})
+        print("Planning Completed")
     return {
         "plan": normalized,
         "plan_origin": "planner"

@@ -3,9 +3,16 @@ from AgentApp.utils.json_parsing import safe_json_load
 import inspect
 from AgentApp.initialize_llm import get_llm
 from AgentTools.tool_registry import all_tools
+from backend.app.models.execution import ExecutionEventType
 
-def plan_critic_node(state: AgentState):
+def plan_critic_node(state: AgentState, config):
     
+    if config:
+        event_sink = config["configurable"].get("event_sink")
+
+        event_sink(ExecutionEventType.CRITIC_STARTED, {})
+        print("Critic Started")
+
     contracts = extract_relevant_tool_contracts(state["plan"])
     llm = get_llm()
     prompt = f""" 
@@ -38,6 +45,9 @@ def plan_critic_node(state: AgentState):
         9. Are there any steps that depend logically on the output of step or steps that its "depends_on" is empty?
         10. Does this plan reach its user's goal?
 
+        Note: if "tool" is llm, means no tool_argument or schema is required. If the information for tool_arguments are
+        provided by the retrieved memories, do not count it as a problem.
+
         Then return only the following JSON and strictly stick to it, if the plan was ok only set valid to True and leave issue parameter as []:
 
         {{
@@ -52,7 +62,10 @@ def plan_critic_node(state: AgentState):
 
      """
     
+    print(state)
     result = llm.invoke(prompt)
+
+    print(result)
 
     print("\n=== Raw Critic ===")
     print(result.content)
@@ -65,6 +78,13 @@ def plan_critic_node(state: AgentState):
             "critic": critic
         }]
 
+        if event_sink:
+            event_sink(ExecutionEventType.CRITIC_COMPLETED, {"critic_history": state["planning_history"] + [{
+            "plan": state["plan"],
+            "critic": critic
+        }]})
+            print("Critic Completed")
+
         return {
             "critic_comment": critic,
             "planning_history": new_history
@@ -75,6 +95,13 @@ def plan_critic_node(state: AgentState):
             "plan": state["plan"],
             "critic": critic
         }]
+
+        if event_sink:
+            event_sink(ExecutionEventType.CRITIC_COMPLETED, {"critic_history": state["planning_history"] + [{
+            "plan": state["plan"],
+            "critic": critic
+        }]})
+            print("Critic Completed")
 
         return {
             "critic_comment": critic,

@@ -48,7 +48,7 @@ def act_node(state: AgentState):
     """
 
         print("\n=== ACTING ===")
-        print(state["reasoning"])
+        """ print(state["reasoning"]) """
 
         response = llm_with_tools.invoke(prompt)
 

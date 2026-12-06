@@ -1,12 +1,18 @@
 from AgentApp.graph.state import AgentState
 from AgentApp.utils.json_parsing import safe_json_load
 from AgentApp.initialize_llm import get_llm
+from backend.app.models.execution import ExecutionEventType
 
-def replanning(state: AgentState):
+def replanning(state: AgentState, config):
+
+    if config:
+        event_sink = config["configurable"].get("event_sink")
+        event_sink(ExecutionEventType.REPLANNING_STARTED, {})
+        print("Replanning started")
 
     llm = get_llm()
 
-    print(f"last message is: \n {state['messages'][-1]}")
+    """ print(f"last message is: \n {state['messages'][-1]}") """
 
     prompt = f""" 
 
@@ -286,8 +292,8 @@ Otherwise return ONLY:
  """
     result = llm.invoke(prompt)
 
-    print("\n=== Raw Replanning ===")
-    print(result.content)
+    """ print("\n=== Raw Replanning ===")
+    print(result.content) """
 
     try:
         replanning = safe_json_load(result.content)
@@ -316,6 +322,10 @@ Otherwise return ONLY:
                 })
 
         plan = replan_patch_resolver(state["plan"], normalized)
+
+        if event_sink:
+            event_sink(ExecutionEventType.REPLANNING_COMPLETED, {"plan": plan, "plan_origin": "replanner", "plan_modified": True})
+
         return {
             "plan": plan,
             "plan_origin": "replanner",
