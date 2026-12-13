@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 import asyncio
-
+import threading
 from backend.app.models.execution import Execution, ExecutionStatus, ExecutionEvent, ExecutionEventType, ExecutionSnapshot
 
 
@@ -12,9 +12,16 @@ class EventManager:
         self.subscribers = {}
         self.event_sequence = {}
         self.snapshots = {}
+        self.execution_loops = {}
+        self.lock = threading.RLock()
 
-    def create_execution(self, conversation_id, user_message_id):
-        execution_id = str(uuid4())
+    def create_execution(
+        self,
+        conversation_id,
+        user_message_id,
+        execution_id_given=None
+    ):
+        execution_id = execution_id_given or str(uuid4())
 
         execution = Execution(
             execution_id=execution_id,
@@ -25,155 +32,236 @@ class EventManager:
             finished_at=None,
         )
 
-        self.executions[execution_id] = execution
-        self.event_history[execution_id] = []
-        self.subscribers[execution_id] = set()
-        self.event_sequence[execution_id] = 1
-        self.snapshots[execution_id] = None
+        with self.lock:
+            if execution_id in self.executions:
+                raise ValueError(f"Execution {execution_id} already exists")
+
+            self.executions[execution_id] = execution
+            self.event_history[execution_id] = []
+            self.subscribers[execution_id] = set()
+            self.event_sequence[execution_id] = 1
+            self.snapshots[execution_id] = None
 
         return execution
-    
     def update_snapshot(self, execution_id, state):
-        execution = self.executions[execution_id]
 
-        snapshot_data = build_snapshot_data(state)
+        with self.lock:
+            execution = self.executions.get(execution_id)
 
-        snapshot = ExecutionSnapshot(
-            execution_id=execution.execution_id,
-            conversation_id=execution.conversation_id,
-            status=execution.status,
-            started_at=execution.started_at,
-            finished_at=execution.finished_at,
-            **snapshot_data
-        )
+            if execution is None:
+                raise KeyError(f"Execution {execution_id} not found")
 
-        self.snapshots[execution_id] = snapshot
+            snapshot_data = build_snapshot_data(state)
 
-        self.publish(
-            execution_id,
-            ExecutionEventType.STATE_UPDATED,
-            {"snapshot": snapshot.model_dump(mode="json")}
-        )
-
-        return snapshot
-    
-    def get_snapshot(self, execution_id):
-        if execution_id not in self.executions:
-            raise KeyError(f"Execution {execution_id} not found")
-
-        return self.snapshots[execution_id]
-    
-    def set_status(self, execution_id, new_status):
-        execution = self.executions.get(execution_id)
-
-        if execution is None:
-            raise KeyError(f"Execution {execution_id} not found")
-
-        allowed_transitions = {
-            ExecutionStatus.QUEUED: [ExecutionStatus.RUNNING],
-            ExecutionStatus.RUNNING: [
-                ExecutionStatus.COMPLETED,
-                ExecutionStatus.FAILED
-            ],
-            ExecutionStatus.COMPLETED: [],
-            ExecutionStatus.FAILED: [],
-        }
-
-        if new_status not in allowed_transitions[execution.status]:
-            raise ValueError(
-                f"Invalid status transition: "
-                f"{execution.status.value} -> {new_status.value}"
+            snapshot = ExecutionSnapshot(
+                execution_id=execution.execution_id,
+                conversation_id=execution.conversation_id,
+                status=execution.status,
+                started_at=execution.started_at,
+                finished_at=execution.finished_at,
+                **snapshot_data
             )
 
-        execution.status = new_status
+            self.snapshots[execution_id] = snapshot
 
-        now = datetime.now(timezone.utc)
+            self.publish(
+                execution_id,
+                ExecutionEventType.STATE_UPDATED,
+                {"snapshot": snapshot.model_dump(mode="json")}
+            )
 
-        if new_status == ExecutionStatus.RUNNING:
-            execution.started_at = now
-
-        elif new_status in (
-            ExecutionStatus.COMPLETED,
-            ExecutionStatus.FAILED
-        ):
-            execution.finished_at = now
-
-        event_mapping = {
-            ExecutionStatus.RUNNING: ExecutionEventType.EXECUTION_STARTED,
-            ExecutionStatus.COMPLETED: ExecutionEventType.EXECUTION_COMPLETED,
-            ExecutionStatus.FAILED: ExecutionEventType.EXECUTION_FAILED,
-        }
-
-        if self.snapshots[execution_id] is not None:
-            self.snapshots[execution_id] = self.snapshots[
-                execution_id
-            ].model_copy(update={
-                "status": new_status,
-                "started_at": execution.started_at,
-                "finished_at": execution.finished_at
-            })
-
-        self.publish(
-            execution_id,
-            event_mapping[new_status],
-            {"status": new_status.value}
-        )
-
-        return execution
+            return snapshot
     
+    def get_snapshot(self, execution_id):
+        with self.lock:
+            if execution_id not in self.executions:
+                raise KeyError(f"Execution {execution_id} not found")
+
+            snapshot = self.snapshots[execution_id]
+
+            return snapshot.model_copy(deep=True) if snapshot else None
+    
+    def set_status(self, execution_id, new_status):
+
+        with self.lock:
+            execution = self.executions.get(execution_id)
+
+            if execution is None:
+                raise KeyError(f"Execution {execution_id} not found")
+
+            allowed_transitions = {
+                ExecutionStatus.QUEUED: [
+                    ExecutionStatus.RUNNING,
+                    ExecutionStatus.FAILED
+                ],
+                ExecutionStatus.RUNNING: [
+                    ExecutionStatus.COMPLETED,
+                    ExecutionStatus.FAILED
+                ],
+                ExecutionStatus.COMPLETED: [],
+                ExecutionStatus.FAILED: [],
+            }
+
+            if new_status not in allowed_transitions[execution.status]:
+                raise ValueError(
+                    f"Invalid status transition: "
+                    f"{execution.status.value} -> {new_status.value}"
+                )
+
+            execution.status = new_status
+
+            now = datetime.now(timezone.utc)
+
+            if new_status == ExecutionStatus.RUNNING:
+                execution.started_at = now
+            else:
+                execution.finished_at = now
+
+            event_mapping = {
+                ExecutionStatus.RUNNING: ExecutionEventType.EXECUTION_STARTED,
+                ExecutionStatus.COMPLETED: ExecutionEventType.EXECUTION_COMPLETED,
+                ExecutionStatus.FAILED: ExecutionEventType.EXECUTION_FAILED,
+            }
+
+            snapshot = self.snapshots[execution_id]
+
+            if snapshot is not None:
+                self.snapshots[execution_id] = snapshot.model_copy(
+                    update={
+                        "status": new_status,
+                        "started_at": execution.started_at,
+                        "finished_at": execution.finished_at
+                    }
+                )
+
+            self.publish(
+                execution_id,
+                event_mapping[new_status],
+                {"status": new_status.value}
+            )
+
+            return execution
     def publish(self, execution_id, event_type, data):
 
-        exec = self.executions[execution_id]
-        event_id = str(uuid4())
+        with self.lock:
+            exec = self.executions[execution_id]
 
-        event = ExecutionEvent(
-            event_id = event_id,
-            conversation_id = exec.conversation_id,
-            execution_id = execution_id,
-            type = event_type,
-            timestamp = datetime.now(timezone.utc),
-            data = data,
-            sequence = self.event_sequence[execution_id]
-        )
+            event = ExecutionEvent(
+                event_id=str(uuid4()),
+                conversation_id=exec.conversation_id,
+                execution_id=execution_id,
+                type=event_type,
+                timestamp=datetime.now(timezone.utc),
+                data=data,
+                sequence=self.event_sequence[execution_id]
+            )
 
-        previous_history = self.event_history[execution_id]
-        self.event_history[execution_id].append(event)
-        self.event_sequence[execution_id] = self.event_sequence[execution_id] + 1
+            self.event_history[execution_id].append(event)
+            self.event_sequence[execution_id] += 1
 
-        for subscriber in self.subscribers[execution_id]:
-            subscriber.put_nowait(event)
+            subscribers = list(self.subscribers[execution_id])
+            loop = self.execution_loops.get(execution_id)
+
+        if subscribers and loop is not None and not loop.is_closed():
+            for subscriber in subscribers:
+                try:
+                    loop.call_soon_threadsafe(
+                        subscriber.put_nowait,
+                        event
+                    )
+                except RuntimeError:
+                    # Event loop was closed during scheduling.
+                    pass
 
         return event
     
     def get_exec(self, execution_id):
-        return self.executions[execution_id]
+        with self.lock:
+            execution = self.executions.get(execution_id)
+
+            if execution is None:
+                raise KeyError(f"Execution {execution_id} not found")
+
+            return execution.model_copy(deep=True)
 
     def get_events(self, execution_id):
-        exec = self.executions[execution_id]
+        with self.lock:
+            if execution_id not in self.executions:
+                raise KeyError(f"Execution {execution_id} not found")
 
-        return self.event_history[execution_id]
+            return [
+                event.model_copy(deep=True)
+                for event in self.event_history[execution_id]
+            ]
     
-    def subscribe(self, execution_id):
-        if execution_id not in self.executions:
-            raise KeyError(f"Execution {execution_id} not found")
+    def get_events_since(self, execution_id, sequence):
+        with self.lock:
+            if execution_id not in self.executions:
+                raise KeyError(f"Execution {execution_id} not found")
 
-        queue = asyncio.Queue()
-        self.subscribers[execution_id].add(queue)
+            return [
+                event.model_copy(deep=True)
+                for event in self.event_history[execution_id]
+                if event.sequence > sequence
+            ]
+    
+    async def subscribe(self, execution_id):
+        with self.lock:
+            if execution_id not in self.executions:
+                raise KeyError(f"Execution {execution_id} not found")
 
-        return queue
+            loop = asyncio.get_running_loop()
+
+            existing_loop = self.execution_loops.get(execution_id)
+
+            if existing_loop is not None and existing_loop is not loop:
+                raise RuntimeError("Execution belongs to another event loop")
+
+            self.execution_loops[execution_id] = loop
+
+            queue = asyncio.Queue()
+            self.subscribers[execution_id].add(queue)
+
+            return queue
 
     def unsubscribe(self, execution_id, queue):
-        
-        if queue in self.subscribers[execution_id]:
-            self.subscribers[execution_id].remove(queue)
-        
-    """ get_snapshot(execution_id) """
-    def get_events_since(self, execution_id, sequence):
-        related_events = self.event_history[execution_id]
+        with self.lock:
+            if queue in self.subscribers[execution_id]:
+                self.subscribers[execution_id].remove(queue)
 
-        needed_events = [e for e in related_events if e.sequence > sequence]
+            if not self.subscribers[execution_id]:
+                self.execution_loops.pop(execution_id, None)
 
-        return needed_events
+    async def subscribe_with_replay(
+        self,
+        execution_id: str,
+        last_sequence: int = 0
+    ):
+        with self.lock:
+            if execution_id not in self.executions:
+                raise KeyError(f"Execution {execution_id} not found")
+
+            loop = asyncio.get_running_loop()
+
+            existing_loop = self.execution_loops.get(execution_id)
+
+            if existing_loop is not None and existing_loop is not loop:
+                raise RuntimeError("Execution belongs to another event loop")
+
+            queue = asyncio.Queue()
+
+            self.subscribers[execution_id].add(queue)
+            self.execution_loops[execution_id] = loop
+
+            missed_events = [
+                event.model_copy(deep=True)
+                for event in self.event_history[execution_id]
+                if event.sequence > last_sequence
+            ]
+
+            execution = self.executions[execution_id].model_copy(deep=True)
+
+            return queue, missed_events, execution
     
 
 def build_snapshot_data(state: dict) -> dict:
@@ -193,9 +281,9 @@ def build_snapshot_data(state: dict) -> dict:
     }
     
 
-""" manager = EventManager()
+event_manager = EventManager()
 
-execution = manager.create_execution("conv-1", "msg-1")
+""" execution = manager.create_execution("conv-1", "msg-1")
 
 print(execution.status)
 
@@ -216,4 +304,5 @@ print(manager.get_snapshot(execution.execution_id))
 print(execution.status)
 print(execution.started_at)
 print(execution.finished_at)
-print(manager.get_events(execution.execution_id)) """
+print(manager.get_events(execution.execution_id))
+ """

@@ -117,3 +117,6 @@ class LongTermMemory:
             })
 
         return memories[:finalTopK]
+    
+
+memory_handler = LongTermMemory()

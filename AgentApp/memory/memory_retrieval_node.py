@@ -1,5 +1,5 @@
 from AgentApp.graph.state import AgentState
-from memory.LongTerm import LongTermMemory
+from memory.LongTerm import memory_handler
 from backend.app.models.execution import ExecutionEventType
 
 def memory_node(state: AgentState, config):
@@ -11,7 +11,7 @@ def memory_node(state: AgentState, config):
 
     query = state["user_goal"]
 
-    memory = LongTermMemory()
+    memory = memory_handler
 
     experiences = memory.retrieve(query, memoryKey="experience", retrievalTopK=5, finalTopK=3)
     profile = memory.retrieve(query, memoryKey="user_profile", retrievalTopK=5, finalTopK=2)

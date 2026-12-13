@@ -25,8 +25,39 @@ def planning_node(state:AgentState, config):
     User's ultimate goal:
     {state["user_goal"]}
 
+    TOOL SELECTION POLICY:
+
+    Before creating the plan, determine whether the user's goal
+    requires external actions or access to external information.
+
+    Use an LLM-only plan when:
+    - The user asks for general explanations, definitions, or conceptual knowledge.
+    - The user asks for code examples that can be generated from general knowledge.
+    - The user asks for reasoning, comparisons, or recommendations that do not
+    require inspecting external resources.
+    - The required information is already available in the conversation or
+    relevant retrieved memory.
+
+    Use tools only when:
+    - The user explicitly asks to inspect, search, or modify files or repositories.
+    - The task requires accessing information that is not available in the
+    conversation, memory, or the model's general knowledge.
+    - The user requests an actual external action.
+
+    IMPORTANT:
+    - The availability of a tool does not mean it should be used.
+    - Do not inspect repositories or files merely because they exist.
+    - Do not assume that a general technical question is related to the user's
+    personal projects.
+    - Do not introduce user-specific context unless it is relevant to
+    the explicitly stated goal.
+    - Prefer the simplest plan that fully achieves the user's goal.
+
     Retrieved memory:
     {state['retrieved_memory']}
+
+    Only use the retrieved memory if they are related to the user goal
+    (addressed directly in the user ultimate goal), else, ignore them completely.
 
     Available tools:
     - list_directory(path="...")
@@ -38,17 +69,42 @@ def planning_node(state:AgentState, config):
     - list_repository_files(owner: "ramin709",repo= "...", path = "...",)
     - read_repository_file(owner: "ramin709", repo: "..." , path: "...",)
 
+    STEP SCHEMA:
+
+    Each step must represent one atomic executable action.
+
+    A step may be:
+    - A tool invocation.
+    - An LLM reasoning or generation operation.
+
+    For type="tool":
+    - tool must contain the exact tool name.
+    - tool_arguments must contain the required arguments.
+    - All arguments must follow the corresponding tool schema.
+
+    For type="llm":
+    - tool must be "llm".
+    - Do not include tool_arguments.
+    - The execution framework is responsible for providing the
+    relevant context and task instructions to the LLM.
+
     Create a minimal, ordered sequence of actions required to
-    achieve the goal. Plan steps must be the exact tool calls and arguments required to achieve that goal step.
-    Each step must be atomic and containing only doing one job.
-    If an argument depends on information that will only be available after a future step is executed,
-    DO NOT invent the value. Use placeholders instead.
-    This plan might have dependencies between steps, so make sure it considers what and how these dependencies are
-    required between steps. The instructions is provided at the json examples. It should contains the dependency using 'depends_on' variable considering
-    whether the specific step requires the output of the previous step(s) or not. So it doesn't depend solely on sequence of steps.
-    Show the exact output name of each step in the 'output' variable, if a step requires the output of previous step/steps, depends_on and the output must be consistent.
-    The name of output variables should be minimal but expressive like any variable name in programming.
-    The plan also must specifies whether the step requires tool calling or not by 'type' variable that is either 'tool' or 'llm'
+    achieve the goal.
+
+    Each step must be atomic and perform exactly one job.
+
+    Steps do not necessarily require tool calls. Use LLM steps
+    for reasoning, interpretation, analysis, or content generation
+    when no external tool is needed.
+
+    Plan steps must specify the exact tool calls and arguments
+    when a tool is required.
+
+    If an argument depends on information that will only be available
+    after a future step is executed, DO NOT invent the value.
+    Use placeholders instead.
+
+    Always use "final_outcome" for the "output" variable of the last step.
 
     DEPENDENCY REFERENCES:
 
@@ -121,8 +177,8 @@ def planning_node(state:AgentState, config):
                 "plan_desc": "...",
                 "tool": "...",
                 "tool_arguments": {{"query": "value"}},
-                "reasoning_required": False,
-                "type": ""tool",
+                "reasoning_required": false,
+                "type": "tool",
                 "depends_on": [],
                 "output": ["search_results"]
 
@@ -132,10 +188,9 @@ def planning_node(state:AgentState, config):
                 "step": 2,
                 "plan_desc": "...",
                 "tool": "",
-                "tool_arguments": {{"owner": "$search_results.repositories.0.owner",
-            "repo": "$search_results.repositories.0.name"}},
-                "reasoning_required": True,
-                "type": "llm"",
+                "tool_arguments": "",
+                "reasoning_required": true,
+                "type": "llm",
                 "depends_on": [1],
                 "output": []
             }},
@@ -162,6 +217,35 @@ def planning_node(state:AgentState, config):
         User's ultimate goal:
         {state["user_goal"]}
 
+        TOOL SELECTION POLICY:
+
+        Before creating the plan, determine whether the user's goal
+        requires external actions or access to external information.
+
+        Use an LLM-only plan when:
+        - The user asks for general explanations, definitions, or conceptual knowledge.
+        - The user asks for code examples that can be generated from general knowledge.
+        - The user asks for reasoning, comparisons, or recommendations that do not
+        require inspecting external resources.
+        - The required information is already available in the conversation or
+        relevant retrieved memory.
+
+        Use tools only when:
+        - The user explicitly asks to inspect, search, or modify files or repositories.
+        - The task requires accessing information that is not available in the
+        conversation, memory, or the model's general knowledge.
+        - The user requests an actual external action.
+
+        IMPORTANT:
+        - The availability of a tool does not mean it should be used.
+        - Do not inspect repositories or files merely because they exist.
+        - Do not assume that a general technical question is related to the user's
+        personal projects.
+        - Do not introduce user-specific context unless it is relevant to
+        the explicitly stated goal.
+        - Prefer the simplest plan that fully achieves the user's goal.
+
+
         Available tools:
         - list_directory(path="...")
         - create_directory(path="...")
@@ -172,17 +256,42 @@ def planning_node(state:AgentState, config):
         - list_repository_files(owner: "ramin709",repo= "...", path = "...",)
         - read_repository_file(owner: "ramin709", repo: "..." , path: "...",)
 
+        STEP SCHEMA:
+
+        Each step must represent one atomic executable action.
+
+        A step may be:
+        - A tool invocation.
+        - An LLM reasoning or generation operation.
+
+        For type="tool":
+        - tool must contain the exact tool name.
+        - tool_arguments must contain the required arguments.
+        - All arguments must follow the corresponding tool schema.
+
+        For type="llm":
+        - tool must be "llm".
+        - Do not include tool_arguments.
+        - The execution framework is responsible for providing the
+        relevant context and task instructions to the LLM.
+
         Create a minimal, ordered sequence of actions required to
-        solve the issues critic mentioned. Plan steps must be the exact tool calls and arguments required to achieve that goal step.
-        Each step must be atomic and containing only doing one job.
-        If an argument depends on information that will only be available after a future step is executed,
-        DO NOT invent the value. Use placeholders instead.
-        This plan might have dependencies between steps, so make sure it considers what and how these dependencies are
-        required between steps. The instructions is provided at the json examples. It should contains the dependency using 'depends_on' variable considering
-        whether the specific step requires the output of the previous step(s) or not. So it doesn't depend solely on sequence of steps.
-        Show the exact output name of each step in the 'output' variable, if a step requires the output of previous step/steps, depends_on and the output must be consistent.
-        The name of output variables should be minimal but expressive like any variable name in programming.
-        The plan also must specifies whether the step requires tool calling or not by 'type' variable that is either 'tool' or 'llm'
+        achieve the goal.
+
+        Each step must be atomic and perform exactly one job.
+
+        Steps do not necessarily require tool calls. Use LLM steps
+        for reasoning, interpretation, analysis, or content generation
+        when no external tool is needed.
+
+        Plan steps must specify the exact tool calls and arguments
+        when a tool is required.
+
+        If an argument depends on information that will only be available
+        after a future step is executed, DO NOT invent the value.
+        Use placeholders instead.
+
+        Always use "final_outcome" for the "output" variable of the last step. 
 
         DEPENDENCY REFERENCES:
 
@@ -254,7 +363,7 @@ def planning_node(state:AgentState, config):
                     "plan_desc": "...",
                     "tool": "...",
                     "tool_arguments": {{"query": "value"}},
-                    "reasoning_required": False,
+                    "reasoning_required": false,
                     "type": "tool",
                     "depends_on": [],
                     "output": ["search_results"]
@@ -265,12 +374,11 @@ def planning_node(state:AgentState, config):
                     "step": 2,
                     "plan_desc": "...",
                     "tool": "",
-                    "tool_arguments": {{"owner": "$search_results.repositories.0.owner",
-                "repo": "$search_results.items[0].name"}},
-                    "reasoning_required": True,
+                    "tool_arguments": "",
+                    "reasoning_required": true,
                     "type": "llm",
                     "depends_on": [1],
-                    "output": []
+                    "output": ["final_outcome"]
                 }},
                 .
                 .

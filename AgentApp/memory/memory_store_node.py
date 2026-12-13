@@ -3,6 +3,7 @@ from AgentApp.utils.json_parsing import safe_json_load
 from memory.LongTerm import LongTermMemory
 from AgentApp.initialize_llm import get_llm
 from backend.app.models.execution import ExecutionEventType
+from memory.LongTerm import memory_handler
 
 def memory_store_node(state:AgentState, config):
 
@@ -63,6 +64,11 @@ def memory_store_node(state:AgentState, config):
         Replanning history (if occurred):
         {state["replanning_history"]}
 
+        Retrieved memories for this task:
+        {state['retrieved_memory']}
+
+        Make sure the new memories you generate won't overlap the existing retrieved memories.
+
         Final result:
         {state['variables']['final_outcome']}
 
@@ -98,7 +104,7 @@ def memory_store_node(state:AgentState, config):
 
     memories = safe_json_load(result.content)["memories"]
 
-    memory_engine = LongTermMemory()
+    memory_engine = memory_handler
 
     memory_buffer = []
 
