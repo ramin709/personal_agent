@@ -29,7 +29,40 @@
     margin-bottom: 5px;
 }
 
-.MessageContainer{
+.AgentMessageContent{
     font-size: 1.1rem;
     color: white;
+}
+
+.AgentMessageContent h1,
+.AgentMessageContent h2,
+.AgentMessageContent h3 {
+    margin: 20px 0;
+    font-weight: bold;
+}
+
+.AgentMessageContent p {
+    margin: 10px 0;
+    line-height: 1.4;
+}
+
+.AgentMessageContent ul,
+.AgentMessageContent ol {
+    padding-left: 24px;
+    margin: 12px 0;
+}
+
+.AgentMessageContent strong {
+    font-weight: bold;
+}
+
+.AgentMessageContent pre {
+    overflow-x: auto;
+    padding: 12px;
+    border-radius: 8px;
+    background-color: #242425;
+}
+
+.AgentMessageContent code {
+    font-family: monospace;
 }

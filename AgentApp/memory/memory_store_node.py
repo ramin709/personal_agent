@@ -7,10 +7,11 @@ from memory.LongTerm import memory_handler
 
 def memory_store_node(state:AgentState, config):
 
-    if config:
-        event_sink = config["configurable"].get("event_sink")
+    event_sink = config["configurable"].get("event_sink")
+
+    if event_sink:
         event_sink(ExecutionEventType.MEMORY_STORAGE_STARTED, {})
-        print("Memory storage started")
+        print("Memory storage Started")
 
     llm = get_llm()
     prompt = f"""
@@ -124,5 +125,5 @@ def memory_store_node(state:AgentState, config):
         memory_engine.store(memory_item)
 
     if event_sink:
-        event_sink(ExecutionEventType.MEMORY_RETRIEVAL_COMPLETED, {"memories": memory_buffer})
+        event_sink(ExecutionEventType.MEMORY_STORAGE_COMPLETED, {"memories": memory_buffer})
         print("Memory storage completed")

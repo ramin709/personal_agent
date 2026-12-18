@@ -1,6 +1,7 @@
 import os
 import base64
 import requests
+from pathlib import Path
 from dotenv import load_dotenv
 from .git_tool_schema import (GetRepositoryResult,ListRepositoryFilesResult,
 ReadRepositoryFileResult,SearchRepositoriesResult, Repository, File)
@@ -11,9 +12,9 @@ from langchain_core.tools import tool
 
 GITHUB_API = "https://api.github.com"
 
-load_dotenv()
+env_path = Path(__file__).resolve().parent / ".env"
 
-
+load_dotenv(dotenv_path=env_path, override=True)
 
 def github_request(method: str, endpoint: str, **kwargs):
     token = os.getenv("GITHUB_TOKEN")

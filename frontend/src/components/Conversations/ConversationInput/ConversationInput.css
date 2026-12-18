@@ -1,0 +1,14 @@
+.ConversationInput{
+    border: 1px solid #fff;
+    box-sizing: border-box;
+    padding: 5px;
+    outline: none;
+    background-color: transparent;
+    width: 100%;
+    color: #fff;
+}
+
+.ConverationInputPlaceHolder{
+    font-weight: bold;
+    cursor: pointer;
+}

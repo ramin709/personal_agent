@@ -1,7 +1,7 @@
 from AgentApp.graph.agent_graph import build_graph
 from backend.app.models.execution import Execution
 from backend.app.services.event_manager import event_manager
-
+import os
 
 def prepare_execution(conversation_id: str, user_message_id: str, execution_id_given=None) -> Execution:
     execution = event_manager.create_execution(
@@ -13,6 +13,9 @@ def prepare_execution(conversation_id: str, user_message_id: str, execution_id_g
 
 
 def main(prompt: str, execution_id: str):
+
+    print("GRAPH PID:", os.getpid())
+    print("GRAPH TOKEN:", bool(os.getenv("GITHUB_TOKEN")))
 
     agent = build_graph()
 

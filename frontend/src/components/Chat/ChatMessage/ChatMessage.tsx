@@ -1,17 +1,18 @@
 import './ChatMessage.css'
-
-type ChatType = 'user' | 'agent'
-
+import ReactMarkdown from 'react-markdown'
 type ChatMessageProps = {
-    type: ChatType
+    type: 'user' | 'assistant',
+    content: string
 }
 
-const ChatMessage = ({ type }: ChatMessageProps) => {
+const ChatMessage = ({ type, content }: ChatMessageProps) => {
     return (
         <div className={type == 'user' ? "UserMessageContainer" : "AgentMessageContainer"}>
             <div className={type == 'user' ? "UserMessageContent" : "AgentMessageContent"}>
                 <div className="MessageContainer">
-                    This is a test message
+                    <ReactMarkdown>
+                        {content}
+                    </ReactMarkdown>
                 </div>
             </div>
         </div>

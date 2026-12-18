@@ -104,7 +104,7 @@ def planning_node(state:AgentState, config):
     after a future step is executed, DO NOT invent the value.
     Use placeholders instead.
 
-    Always use "final_outcome" for the "output" variable of the last step.
+    Always use "final_outcome" for the "output" variable of the last step, if plan only has one step, apply the same principle to the only step too.
 
     DEPENDENCY REFERENCES:
 
@@ -166,7 +166,7 @@ def planning_node(state:AgentState, config):
     A write_file operation with a fully specified path and content must use False.
 
     Remember to always put the output of the last step in the 'output' variable with the name final_outcome,
-    Example: "output": ["final_outcome"] for the last step of the plan.
+    Example: "output": ["final_outcome"] for the last step of the plan (or the first step if the plan only has one step).
 
 
     Return a plan in only JSON with this format (The following is an example only):

@@ -14,7 +14,7 @@ class ConversationService:
     
     async def list_conversations(self) -> list[Conversation]:
         cursor = self.db.conversations.find().sort(
-            "updated_at", DESCENDING
+            "updated_at", ASCENDING
         )
 
         documents = await cursor.to_list(length=100)

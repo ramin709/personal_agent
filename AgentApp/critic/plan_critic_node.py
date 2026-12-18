@@ -73,7 +73,8 @@ def plan_critic_node(state: AgentState, config):
 
         1. First, identify the exact user intent from user_goal.
         2. Determine whether retrieved memory directly refers to entities
-        explicitly mentioned or clearly referenced in user_goal.
+        such as names, project names, etc found in the metadata equals to "user_profile". if not,
+        the plan doesn't need to use that memory. It won't apply to "experience" type of memories.
         3. Do not treat topical similarity as direct relevance.
         4. Relevant memory does not automatically require a tool call.
         5. A plan must use memory when it contains information essential
@@ -86,6 +87,8 @@ def plan_critic_node(state: AgentState, config):
         Evaluate every revised plan against the SAME original user_goal.
         Do not reinterpret the goal based on the previous critic feedback,
         the planner's suggestions, or the contents of retrieved memory.
+
+        Make sure the plan is as efficient as possible, there should be as 
 
         And the schema of the tools used in this plan is:
         {contracts}

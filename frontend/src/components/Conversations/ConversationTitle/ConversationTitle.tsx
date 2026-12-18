@@ -1,9 +1,7 @@
 import './ConversationTitle.css'
 
-type content = string
-
 type ConversationTitleProps = {
-    content: content
+    content: string
 }
 const ConversationTitle = ({content}: ConversationTitleProps) => {
     return (

@@ -9,6 +9,7 @@
 .ChatWindowContainer{
     width: 100%;
     height: fit-content;
+    min-height: 100%;
     box-sizing: border-box;
     padding: 40px;
 }
